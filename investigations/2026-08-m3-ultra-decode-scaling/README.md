@@ -1,9 +1,37 @@
 # Investigation: batch-1 decode does not scale to the M3 Ultra (2026-08)
 
+## The problem
+
+Generating text (batch-1 decode) with LiteRT-LM — the engine behind Chrome's Built-In
+AI — gets **no faster on a bigger Apple GPU**. Same binary, same model, same command:
+
+| Qwen3-4B | M1 Max (400 GB/s, 32 cores) | M3 Ultra (819 GB/s, 80 cores) | ratio |
+|---|---:|---:|---:|
+| Prefill | 604 tok/s | 1,845 tok/s | **3.05×** — scales |
+| Decode | 52.4 tok/s | 48.7 tok/s | **0.93×** — the big machine loses |
+
+Meanwhile llama.cpp on the *same machines, same model, same quantization* decodes at
+64.05 → 149.25 tok/s (**2.33×**) — so the hardware is innocent and the ceiling is real.
+
 **Verdict:** the defect lives in **ML Drift core** (the closed-source GPU engine beneath
 LiteRT): ~1,094 op-granular kernels per token encoded into *serial* Metal compute
 encoders — an implicit whole-GPU barrier after every kernel — whose drain cost grows with
 GPU size. The host stack (LiteRT-LM, LiteRT, Dawn) is exonerated by measurement.
+
+## The finding in five bullets
+
+1. Per token, ML Drift executes ~1,094 op-granular kernels; serial encoders put an
+   implicit full-GPU barrier after every one *(measured: dispatch counts + encoder types)*.
+2. The same 256-kernel chunks take 2,745 µs on an M1 Max and 4,612 µs on an M3 Ultra —
+   the bigger GPU is 1.68× slower on identical work *(measured)*.
+3. llama.cpp launches a similar number of kernels (~725/token) but uses
+   `MTLDispatchTypeConcurrent` encoders — few serialization points — and scales 2.33×
+   *(measured)*.
+4. The host stack contributes ≈ 0.00 ms/token on the M3 Ultra; Dawn is exonerated
+   *(measured)*.
+5. Fix: concurrent encoding + kernel fusion in ML Drift core. On the WebGPU path — which
+   is Chrome's path — WebGPU semantics forbid concurrent dispatch, so **fusion is the
+   only fix for Chrome** *(source + measured)*.
 
 ## Findings at a glance (all measured)
 
@@ -42,3 +70,11 @@ gunzip -k data/m3-ultra/qwen_pip.jsonl.gz
 python3 ../../tools/analyze_spy.py  data/m3-ultra/qwen_pip.jsonl   # census, GPU busy
 python3 ../../tools/analyze_token.py data/m3-ultra/qwen_pip.jsonl  # per-token timeline
 ```
+
+## Provenance
+
+All numbers were measured 2026-08-07/08 on an Apple M1 Max (MacBookPro18,2, 64 GB,
+macOS 26.6) and an Apple M3 Ultra (Mac Studio, 96 GB), with browsers closed and the
+loaded GPU backend verified per run. The investigation documents sixteen falsified
+hypotheses along the way — read `INVESTIGATION.md` §15 before proposing an alternative
+theory; it is probably in there.
