@@ -1,0 +1,15 @@
+[mtl_spy] active, logging to m3u-results/qwen_pip.jsonl (backtraces on)
+[mtl_spy] active, logging to m3u-results/qwen_pip.jsonl (backtraces on)
+Benchmarking model: qwen3_4b_mixed_int4.litertlm (/Users/etiennenoel/Development/open-source/LiteRT-LM/decode-perf/models/qwen3_4b_mixed_int4.litertlm)
+Backend                    : gpu
+Number of tokens in prefill: 64
+Number of tokens in decode : 256
+Max number of tokens       : 4096
+Cache                      : disk
+Speculative decoding       : auto
+Running iteration 1 of 1..
+----- Results -----
+Prefill speed:        471.49 tokens/s
+Decode speed:         47.80 tokens/s
+Init time:            3.2648 s
+Time to first token:  0.7900 s

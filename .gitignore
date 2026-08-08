@@ -1,0 +1,5 @@
+models/
+results/
+.venv/
+tools/mtl_spy.dylib
+.DS_Store
