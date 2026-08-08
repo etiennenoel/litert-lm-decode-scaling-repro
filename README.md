@@ -34,29 +34,33 @@ Requirements: an Apple-silicon Mac, [Homebrew](https://brew.sh), Python ≥ 3.10
 disk for models. Quit browsers and other GPU apps before benchmarking.
 
 ```bash
-./setup.sh     # installs llama.cpp, a Python venv with litert-lm, models, and the probe  (~10 min first time)
-./check.sh     # measures THIS machine and answers: is the defect fixed here?             (~10 min)
+./setup.sh                                                # shared setup: llama.cpp, venv with litert-lm,
+                                                          # models, probe                (~10 min first time)
+./investigations/2026-08-m3-ultra-decode-scaling/check.sh # is THIS defect fixed here?  (~10 min)
 ```
 
-`check.sh` runs LiteRT-LM and llama.cpp on the identical model and prints the
-**ceiling ratio** (LiteRT-LM decode ÷ llama.cpp decode) with a verdict:
+Each investigation ships its own `check.sh` (the root only carries shared
+infrastructure). This one runs LiteRT-LM and llama.cpp on the identical model and prints
+the **ceiling ratio** (LiteRT-LM decode ÷ llama.cpp decode) with a verdict:
 
 - **PASS** — ratio ≥ 0.85: the engine is at practical parity on this machine.
 - **PARTIAL** — 0.50–0.85: improved, not at parity.
 - **FAIL** — < 0.50: the defect is alive (today's M3 Ultra state: 0.32).
 
 The defect only *shows* on large GPUs (M1-class machines already pass at 0.88–0.98), so
-**the meaningful place to run `check.sh` is an Ultra-class Mac.** Add `--quick` for a
-~3-minute smoke run, and `--diagnose` to also capture a Metal-level trace of the decode
-and print its structure (kernels per token, GPU occupancy, chunk timings) — useful for
-verifying that a candidate fix actually changed the encoding, not just the score.
+**the meaningful place to run `check.sh` is an Ultra-class Mac.** Run it with no
+arguments and it asks two questions: full (~10 min) or quick (~3 min) mode, and whether
+to also capture a Metal-level trace of the decode — the trace prints the engine's
+structure (kernels per token, GPU occupancy, chunk timings), which shows whether a
+candidate fix actually changed the encoding rather than just the score. For automation,
+the same choices exist as flags (`--full/--quick`, `--diagnose/--no-diagnose`); with no
+TTY and no flags it defaults to a full run without diagnosis.
 
 ## What's in this repository
 
 ```
 README.md                  ← you are here
-setup.sh                   ← one-time setup (deps, models, probe build)
-check.sh                   ← the "is it fixed?" script
+setup.sh                   ← one-time shared setup (deps, models, probe build)
 tools/
   mtl_spy.mm               ← Metal interposer: per-command-buffer GPU timestamps, kernel
                              names, dispatch types, backtraces (~1% overhead)
@@ -65,6 +69,7 @@ tools/
 investigations/
   2026-08-m3-ultra-decode-scaling/
     README.md              ← findings summary + file map
+    check.sh               ← the "is THIS defect fixed?" script (PASS/PARTIAL/FAIL)
     INVESTIGATION.md       ← the complete report (background → steps → mechanism → verdict)
     IMPROVEMENT_PLAN.md    ← the fix plan: workstreams, owners, acceptance test
     REPRODUCE.md           ← step-by-step commands to reproduce every key figure

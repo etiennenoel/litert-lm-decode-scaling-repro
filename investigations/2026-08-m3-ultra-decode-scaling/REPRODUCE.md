@@ -9,7 +9,7 @@ Which figure each step reproduces refers to `INVESTIGATION.md` (§ numbers).
 ## 1. The headline: engine vs ceiling on this machine (§9 table)
 
 ```bash
-./check.sh              # or --quick for a smoke run
+investigations/2026-08-m3-ultra-decode-scaling/check.sh    # or --quick for a smoke run
 ```
 
 Expected today: ceiling ratio ≈ 0.9 on M1-class Macs, ≈ 0.32 on an M3 Ultra.

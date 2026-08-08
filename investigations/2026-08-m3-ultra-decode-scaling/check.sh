@@ -13,23 +13,52 @@
 # The defect only shows on large GPUs: M1-class Macs already score 0.88–0.98.
 # The meaningful machine for this check is an Ultra-class Mac.
 #
-# Flags:
-#   --quick     ~3 min smoke run (fewer tokens, single repetition)
-#   --diagnose  also capture a Metal-level trace of LiteRT-LM decode and print its
-#               structure (kernels/token, GPU occupancy) — shows WHETHER a fix changed
-#               the encoding, not just the score
+# Run it with no arguments — it asks what you want. Flags exist for automation/CI:
+#   --full | --quick   run mode (full ~10 min, quick ~3 min smoke)
+#   --diagnose | --no-diagnose
+#                      a diagnosis additionally captures a Metal-level trace of the
+#                      decode and prints its structure (kernels/token, GPU occupancy) —
+#                      shows WHETHER a fix changed the encoding, not just the score
+# Non-interactive with no flags (CI, piped stdin): full run, no diagnosis.
 set -uo pipefail
-cd "$(dirname "$0")"
+# This check belongs to one investigation, but the venv, models, tools and results
+# it uses are shared repository-root infrastructure (provisioned by ../../setup.sh).
+cd "$(dirname "$0")/../.."
 
-QUICK=0; DIAGNOSE=0
+QUICK=""; DIAGNOSE=""
 for arg in "$@"; do
   case "$arg" in
     --quick) QUICK=1 ;;
+    --full) QUICK=0 ;;
     --diagnose) DIAGNOSE=1 ;;
-    -h|--help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --no-diagnose) DIAGNOSE=0 ;;
+    -h|--help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown flag: $arg (try --help)"; exit 2 ;;
   esac
 done
+
+# Anything not settled by a flag is asked interactively (when on a terminal), so the
+# options are discoverable by just running the script. Defaults: full run, no diagnosis.
+if [ -t 0 ]; then
+  if [ -z "$QUICK" ]; then
+    echo "How thorough should the measurement be?"
+    echo "  [1] Full  — 256-token prefill/decode, 3 repetitions (~10 min; publishable)"
+    echo "  [2] Quick — smoke run, single repetition (~3 min; approximate)"
+    read -r -p "Choice [1]: " ANSWER
+    [ "${ANSWER:-1}" = "2" ] && QUICK=1 || QUICK=0
+  fi
+  if [ -z "$DIAGNOSE" ]; then
+    echo
+    echo "Also capture a Metal-level trace of the decode? Adds ~1 min and shows the"
+    echo "engine's structure (kernels/token, GPU occupancy, chunk timings) — useful to"
+    echo "verify a candidate fix changed the encoding, not just the score."
+    read -r -p "Capture diagnosis? [y/N]: " ANSWER
+    case "${ANSWER:-n}" in y|Y|yes|YES) DIAGNOSE=1 ;; *) DIAGNOSE=0 ;; esac
+  fi
+  echo
+fi
+QUICK=${QUICK:-0}
+DIAGNOSE=${DIAGNOSE:-0}
 
 PASS_RATIO=0.85
 PARTIAL_RATIO=0.50

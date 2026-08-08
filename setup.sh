@@ -65,6 +65,6 @@ clang++ -dynamiclib -std=c++17 -ObjC++ -fno-objc-arc -O1 tools/mtl_spy.mm \
 ok "tools/mtl_spy.dylib built"
 
 echo
-ok "Setup complete. Next:  ./check.sh        (full, ~10 min)"
-echo "                       ./check.sh --quick     (smoke, ~3 min)"
-echo "                       ./check.sh --diagnose  (adds a Metal-level trace)"
+ok "Setup complete. Next:"
+echo "      ./investigations/2026-08-m3-ultra-decode-scaling/check.sh"
+echo "  It will ask you about run mode and diagnosis — no flags needed."

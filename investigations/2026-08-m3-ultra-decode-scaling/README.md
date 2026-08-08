@@ -19,13 +19,15 @@ GPU size. The host stack (LiteRT-LM, LiteRT, Dawn) is exonerated by measurement.
 | encoder type | ML Drift: **serial** (both backends) · llama.cpp: **concurrent** (70/70) | |
 
 The fix and its acceptance test (`ceiling ratio ≥ 0.85 on an Ultra-class Mac`, checked by
-`../../check.sh`) are in `IMPROVEMENT_PLAN.md`. On Chrome's WebGPU path, kernel **fusion
-is the only structural fix** — WebGPU semantics forbid concurrent dispatch.
+`./check.sh` in this folder) are in `IMPROVEMENT_PLAN.md`. On Chrome's WebGPU path,
+kernel **fusion is the only structural fix** — WebGPU semantics forbid concurrent
+dispatch.
 
 ## Files
 
 | File | What it is |
 |---|---|
+| `check.sh` | **The fix-check.** Measures this machine's ceiling ratio and prints PASS/PARTIAL/FAIL. Run it with no arguments — it asks about run mode and diagnosis (flags exist for CI). Requires the shared root setup (`../../setup.sh` first). |
 | `INVESTIGATION.md` | **The complete report.** Background for a cold reader, the eight steps as they happened, the mechanism, the layer-by-layer verdict, sixteen falsified hypotheses, next steps. Start here. |
 | `IMPROVEMENT_PLAN.md` | The fix plan: workstreams W1–W8 with owners, measured targets, and the W0 (M3 Ultra verification) result. |
 | `REPRODUCE.md` | Copy-pasteable commands to reproduce every key figure using the tools in `../../tools/`. |
