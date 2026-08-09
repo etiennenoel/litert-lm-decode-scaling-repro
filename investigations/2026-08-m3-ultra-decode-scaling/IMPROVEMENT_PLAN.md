@@ -116,22 +116,36 @@ ML Drift (both backends) uses plain serial encoders: an implicit full-GPU barrie
 *every one* of its 1,094 dispatches. The defect is therefore not launch count per se but
 **serialization points × per-drain cost, and per-drain cost grows with GPU width**
 (measured: identical chunks 1.68× slower on the 80-core M3U than the 32-core M1 Max).
-In priority order:
-- **Switch the Metal path to `MTLDispatchTypeConcurrent` with explicit barriers** derived
-  from the dependency info ML Drift already holds. Likely the cheapest large win; it is
-  exactly what llama.cpp does. [mechanism measured; win inferred]
-- **Fuse** per-layer op chains (~30 kernels/layer → ~6–8): QKV+RoPE, attention core,
-  MLP up+act+down, residual+norm. Fewer barriers *and* fatter kernels; also the only
-  lever available to the WebGPU path (below).
-- **Occupancy-tune for large GPUs** — grids sized for phones cannot fill 80 cores.
-- Wire up the already-implemented **`InferenceContext::EncodeWithICB`** (present in the
-  shipped dylib, zero call sites) to replay the per-token graph without re-encoding.
-- The 256-node flush split is measured to cost only ~0.15 ms/token — deprioritize.
+One deployment fact frames every item below: **Chrome and the pip wheel ship the
+WebGPU/Dawn backend — the direct-Metal backend is not what Chrome runs.** A Metal-path
+change therefore helps Metal-path embedders and validates the mechanism; it does not, by
+itself, move Chrome.
 
-**WebGPU caveat that matters for Chrome:** WebGPU's execution model implies hazard-driven
-ordering between dispatches in a pass — there is no concurrent-dispatch escape hatch a
-web engine can reach. On the Dawn path (which is Chrome's path), **fusion is not one
-option among several; it is the only structural fix.**
+In priority order:
+- **Fuse kernels** (~30 per layer → ~6–8: QKV+RoPE, attention core, MLP up+act+down,
+  residual+norm). Fewer serialization points *and* fatter kernels, and it benefits
+  **both** backends — this is the item that moves Chrome. WebGPU exposes no
+  dispatch-concurrency control to the application (barriers are implicit and
+  hazard-driven), so on that path the serialization can only be attacked at the graph
+  level.
+- **Direct-Metal path: switch serial → `MTLDispatchTypeConcurrent` encoders with
+  explicit barriers** from the dependency info the engine already holds — what llama.cpp
+  does. Two distinct values: a real win for direct-Metal embedders, and **the cheapest
+  decisive validation experiment** — one encoding change on the production workload; if
+  M3 Ultra decode jumps, the fusion investment is de-risked before it is made. Does not
+  help Chrome directly. [mechanism measured; magnitude inferred — §12's experiment at
+  full scale]
+- **Dawn-internal relaxation (bounded, optional):** Dawn could legally realize WebGPU's
+  ordering semantics with concurrent encoders + scoped memory barriers derived from its
+  existing usage tracking, overlapping only provably-independent dispatches (QKV, MLP
+  halves). On a mostly-serial decode chain the upside is capped — consider only after
+  fusion. (Dawn is exonerated of *blame*; this would be enlisting it in the fix.)
+- **Occupancy-tune for large GPUs** — grids sized for phones cannot fill 80 cores.
+- **Demoted:** the shipped-but-unwired `EncodeWithICB` replay path. Indirect command
+  buffers replay *encoding*, not execution — and encode cost is already hidden (host
+  ≈ 0.00 ms/token on the M3U). It does not address this defect. Likewise the 256-node
+  flush split, measured at ~0.15 ms/token.
+
 Expected: M1 Max → 85–95 tok/s; M3 Ultra → ~100–140 [inferred from the measured
 14%→45% efficiency gap].
 

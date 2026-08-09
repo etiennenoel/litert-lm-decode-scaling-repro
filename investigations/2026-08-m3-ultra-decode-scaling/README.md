@@ -29,9 +29,11 @@ GPU size. The host stack (LiteRT-LM, LiteRT, Dawn) is exonerated by measurement.
    *(measured)*.
 4. The host stack contributes ≈ 0.00 ms/token on the M3 Ultra; Dawn is exonerated
    *(measured)*.
-5. Fix: concurrent encoding + kernel fusion in ML Drift core. On the WebGPU path — which
-   is Chrome's path — WebGPU semantics forbid concurrent dispatch, so **fusion is the
-   only fix for Chrome** *(source + measured)*.
+5. Fix (both in ML Drift core): **kernel fusion**, which benefits both backends and is
+   the item that moves Chrome — Chrome runs the WebGPU path, and WebGPU gives the
+   application no dispatch-concurrency control — plus concurrent encoding on the
+   direct-Metal path, a win for Metal embedders and the cheapest way to validate the
+   mechanism at production scale *(source + measured)*.
 
 ## Findings at a glance (all measured)
 
@@ -47,9 +49,11 @@ GPU size. The host stack (LiteRT-LM, LiteRT, Dawn) is exonerated by measurement.
 | encoder type | ML Drift: **serial** (both backends) · llama.cpp: **concurrent** (70/70) | |
 
 The fix and its acceptance test (`ceiling ratio ≥ 0.85 on an Ultra-class Mac`, checked by
-`./check.sh` in this folder) are in `IMPROVEMENT_PLAN.md`. On Chrome's WebGPU path,
-kernel **fusion is the only structural fix** — WebGPU semantics forbid concurrent
-dispatch.
+`./check.sh` in this folder) are in `IMPROVEMENT_PLAN.md`. Note the deployment fact that
+frames it: Chrome runs the **WebGPU/Dawn** backend, where the application controls no
+dispatch concurrency — so kernel **fusion is the item that moves Chrome**, while the
+concurrent-encoder change applies to the direct-Metal path (a Metal-embedder win and the
+cheapest mechanism validation).
 
 ## Files
 

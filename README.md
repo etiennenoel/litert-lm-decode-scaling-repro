@@ -19,7 +19,7 @@ same five things:
 
 | Investigation | One-line finding | Status |
 |---|---|---|
-| [**2026-08 · Decode does not scale to the M3 Ultra**](investigations/2026-08-m3-ultra-decode-scaling/) | Batch-1 decode gets *slower* on bigger Apple GPUs: ML Drift encodes ~1,100 kernels/token into serial Metal encoders (an implicit whole-GPU barrier each), while llama.cpp scales 2.33× on the same machines with concurrent encoders. Fix belongs in ML Drift core; on Chrome's WebGPU path, kernel fusion is the only fix. | Root cause measured; fix pending — [`check.sh`](investigations/2026-08-m3-ultra-decode-scaling/check.sh) verifies |
+| [**2026-08 · Decode does not scale to the M3 Ultra**](investigations/2026-08-m3-ultra-decode-scaling/) | Batch-1 decode gets *slower* on bigger Apple GPUs: ML Drift encodes ~1,100 kernels/token into serial Metal encoders (an implicit whole-GPU barrier each), while llama.cpp scales 2.33× on the same machines with concurrent encoders. Fix belongs in ML Drift core — kernel fusion is the item that moves Chrome's WebGPU path. | Root cause measured; fix pending — [`check.sh`](investigations/2026-08-m3-ultra-decode-scaling/check.sh) verifies |
 
 → For any investigation, **read its `README.md` first**; it links everything else.
 
